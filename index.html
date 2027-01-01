@@ -1,0 +1,1138 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>01 Jan 2027 - إلى جمانة</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Aref Ruqaa, Tajawal, Playfair Display -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400&family=Tajawal:wght@300;400;500;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg-cosmic: #050403;
+            --gold-soft: #f5e6b3;
+            --gold-main: #d4af37;
+            --gold-amber: #b88628;
+            --rose-gold: rgba(244, 168, 150, 0.16);
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-cosmic);
+            color: #faf6eb;
+            font-family: 'Tajawal', sans-serif;
+            overflow-x: hidden;
+            scroll-behavior: smooth;
+        }
+
+        .font-ruqaa { font-family: 'Aref Ruqaa', serif; }
+        .font-serif-en { font-family: 'Playfair Display', serif; }
+
+        /* Background Canvases - NEVER block pointer events */
+        #galaxy-canvas, #fireworks-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        #galaxy-canvas { z-index: 0; }
+        #fireworks-canvas { z-index: 20; }
+
+        /* Subtle Ambient Golden Vignette */
+        .ambient-glow {
+            position: fixed;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 100%;
+            max-width: 520px;
+            height: 60vh;
+            background: radial-gradient(ellipse at 50% 25%, rgba(212, 175, 55, 0.12) 0%, rgba(120, 78, 22, 0.05) 45%, rgba(5, 4, 3, 0) 75%);
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* Floating Mute/Speaker Toggle (Top Left) */
+        #mute-btn {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            z-index: 45;
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            border: 1px solid rgba(212, 175, 55, 0.35);
+            background: rgba(12, 10, 7, 0.58);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            color: #f5e6b3;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.6s ease, visibility 0.6s ease, background 0.2s ease;
+        }
+        #mute-btn.visible {
+            opacity: 1;
+            visibility: visible;
+        }
+        #mute-btn:hover {
+            background: rgba(212, 175, 55, 0.18);
+        }
+
+        /* =========================================================
+           1. LOCK SCREEN
+        ========================================================= */
+        #lock-screen {
+            position: fixed;
+            inset: 0;
+            z-index: 50;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            padding-bottom: 10vh;
+            background: linear-gradient(to bottom, rgba(5, 4, 3, 0.12) 0%, rgba(5, 4, 3, 0.78) 42%, rgba(5, 4, 3, 0.96) 100%);
+            transition: opacity 0.9s ease, visibility 0.9s ease;
+        }
+        #lock-screen.unlocked {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        /* 8 Underline Digit Slots */
+        .pin-slot {
+            width: 24px;
+            height: 36px;
+            border-bottom: 1.5px solid rgba(255, 255, 255, 0.28);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Playfair Display', serif;
+            font-size: 1.35rem;
+            color: #fff8e1;
+            transition: border-color 0.25s ease, text-shadow 0.25s ease;
+        }
+        .pin-slot.filled {
+            border-bottom-color: #f5e6b3;
+            text-shadow: 0 0 12px rgba(245, 230, 179, 0.65);
+        }
+        .pin-slot.error {
+            border-bottom-color: #f87171;
+            color: #fca5a5;
+        }
+
+        @keyframes shakeX {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-8px); }
+            40%, 80% { transform: translateX(8px); }
+        }
+        .shake { animation: shakeX 0.38s ease; }
+
+        /* Circular Dark-Glass Keypad Buttons */
+        .keypad-btn {
+            width: 66px;
+            height: 66px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.045);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            color: #faf6eb;
+            font-family: 'Tajawal', sans-serif;
+            font-size: 1.45rem;
+            font-weight: 400;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            user-select: none;
+            touch-action: manipulation;
+            transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .keypad-btn:hover {
+            background: rgba(212, 175, 55, 0.12);
+            border-color: rgba(245, 230, 179, 0.45);
+        }
+        .keypad-btn:active {
+            transform: scale(0.92);
+            background: rgba(212, 175, 55, 0.26);
+            border-color: rgba(245, 230, 179, 0.75);
+            box-shadow: 0 0 18px rgba(212, 175, 55, 0.35);
+        }
+
+        /* =========================================================
+           2. HERO BLUR-TO-SHARP REVEAL
+        ========================================================= */
+        .hero-reveal {
+            opacity: 0;
+            filter: blur(12px);
+            transform: scale(1.04);
+            transition: opacity 1.5s ease, filter 1.5s ease, transform 1.5s ease;
+        }
+        .hero-reveal.show {
+            opacity: 1;
+            filter: blur(0);
+            transform: scale(1);
+        }
+
+        .hero-title-glow {
+            color: #fffdf5;
+            text-shadow: 0 0 28px rgba(245, 224, 150, 0.42), 0 0 60px rgba(212, 175, 55, 0.2);
+        }
+
+        @keyframes pulseDown {
+            0%, 100% { transform: translateY(0); opacity: 0.45; }
+            50% { transform: translateY(9px); opacity: 0.95; }
+        }
+        .pulse-arrow {
+            animation: pulseDown 2s infinite ease-in-out;
+        }
+
+        /* =========================================================
+           3. ORBITAL RELATIONSHIP COUNTER
+        ========================================================= */
+        .orbit-wrapper {
+            position: relative;
+            width: 280px;
+            height: 280px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .orbit-ring {
+            position: absolute;
+            width: 236px;
+            height: 236px;
+            border-radius: 50%;
+            border: 1px solid rgba(212, 175, 55, 0.28);
+            animation: orbitSpin 28s linear infinite;
+            pointer-events: none;
+        }
+        .orbit-dot {
+            position: absolute;
+            top: -4px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #ffffff;
+            box-shadow: 0 0 12px 2px rgba(255, 245, 200, 0.9);
+        }
+        @keyframes orbitSpin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .center-circle {
+            width: 146px;
+            height: 146px;
+            border-radius: 50%;
+            background: rgba(12, 10, 7, 0.72);
+            border: 1.5px solid rgba(212, 175, 55, 0.48);
+            box-shadow: 0 0 32px rgba(212, 175, 55, 0.14), inset 0 0 22px rgba(212, 175, 55, 0.08);
+            backdrop-filter: blur(8px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 2;
+        }
+        .sat-circle {
+            position: absolute;
+            width: 74px;
+            height: 74px;
+            border-radius: 50%;
+            background: rgba(14, 11, 8, 0.76);
+            border: 1px solid rgba(212, 175, 55, 0.32);
+            backdrop-filter: blur(8px);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 3;
+        }
+
+        /* =========================================================
+           4. LOVE LETTER GLASS CARD
+        ========================================================= */
+        .letter-card {
+            background: rgba(18, 14, 10, 0.56);
+            border: 1px solid rgba(212, 175, 55, 0.22);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            box-shadow: 0 18px 45px rgba(0, 0, 0, 0.5);
+        }
+
+        /* =========================================================
+           5. CONSTELLATION HEART
+        ========================================================= */
+        .star-group {
+            cursor: pointer;
+        }
+        @keyframes haloPulse {
+            0%, 100% { transform: scale(1); opacity: 0.32; }
+            50% { transform: scale(1.45); opacity: 0.72; }
+        }
+        .active-halo {
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: haloPulse 1.5s infinite ease-in-out;
+        }
+        .sparkle-dot {
+            pointer-events: none;
+            transition: transform 0.7s ease-out, opacity 0.7s ease-out;
+        }
+
+        /* =========================================================
+           6. GOLDEN VINYL & FULL MOON PLAYER
+        ========================================================= */
+        .vinyl-record {
+            width: 244px;
+            height: 244px;
+            border-radius: 50%;
+            background:
+                repeating-radial-gradient(
+                    circle at center,
+                    #c8a03a 0px,
+                    #7d5d14 1.8px,
+                    #dfc060 3.2px,
+                    #6a4d10 5px
+                );
+            box-shadow:
+                0 0 42px rgba(212, 175, 55, 0.28),
+                inset 0 0 18px rgba(0, 0, 0, 0.65);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            animation: vinylSpin 18s linear infinite;
+            animation-play-state: paused;
+        }
+        .vinyl-record::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            background: conic-gradient(
+                from 35deg,
+                rgba(255, 245, 200, 0.22) 0deg,
+                transparent 50deg,
+                transparent 180deg,
+                rgba(255, 245, 200, 0.16) 225deg,
+                transparent 280deg
+            );
+            pointer-events: none;
+        }
+        .vinyl-record.playing {
+            animation-play-state: running;
+        }
+        @keyframes vinylSpin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .moon-disc {
+            width: 126px;
+            height: 126px;
+            border-radius: 50%;
+            position: relative;
+            z-index: 2;
+            overflow: hidden;
+            box-shadow: 0 0 18px rgba(245, 230, 179, 0.3), inset -12px -12px 24px rgba(0, 0, 0, 0.45);
+            background: radial-gradient(circle at 35% 32%, #f4efe0 0%, #cfc4a8 48%, #8f846c 85%, #4a4337 100%);
+        }
+        .moon-crater {
+            position: absolute;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 35%, rgba(105, 95, 76, 0.45), rgba(65, 58, 45, 0.25));
+            box-shadow: inset 1px 1px 3px rgba(0, 0, 0, 0.25);
+        }
+
+        /* Section Scroll Reveal */
+        .reveal {
+            opacity: 0;
+            transform: translateY(24px);
+            transition: opacity 0.85s ease, transform 0.85s ease;
+        }
+        .reveal.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-amber-400/30 selection:text-amber-100">
+
+    <!-- Background Spiral Galaxy Canvas & Fireworks Canvas -->
+    <canvas id="galaxy-canvas"></canvas>
+    <div class="ambient-glow"></div>
+    <canvas id="fireworks-canvas"></canvas>
+
+    <!-- Floating Mute / Speaker Button (Top-Left, shown after unlock) -->
+    <button id="mute-btn" aria-label="كتم أو تشغيل الصوت">
+        <svg id="icon-sound-on" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
+        </svg>
+        <svg id="icon-sound-off" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M23 9l-6 6M17 9l6 6"/>
+        </svg>
+    </button>
+
+    <!-- 1. LOCK SCREEN -->
+    <div id="lock-screen" class="px-5">
+        <div class="text-center mb-6">
+            <h1 class="font-ruqaa text-5xl text-[#f7ecd0] mb-2 tracking-wide" style="text-shadow: 0 0 22px rgba(212,175,55,0.45);">اكتب الرمز</h1>
+            <p class="text-[#d9cbb0]/80 text-sm tracking-wide">اليوم اللي بدينا فيه</p>
+        </div>
+
+        <!-- 8 Horizontal Underline Slots in LTR Order (29112026) -->
+        <div id="pin-slots" class="flex items-center justify-center gap-2 mb-9" dir="ltr" aria-label="حقل الرمز السري">
+            <div class="pin-slot"></div>
+            <div class="pin-slot"></div>
+            <div class="pin-slot"></div>
+            <div class="pin-slot"></div>
+            <div class="pin-slot"></div>
+            <div class="pin-slot"></div>
+            <div class="pin-slot"></div>
+            <div class="pin-slot"></div>
+        </div>
+
+        <!-- 3x4 Circular Dark-Glass Keypad -->
+        <div class="grid grid-cols-3 gap-x-5 gap-y-4" dir="ltr">
+            <button type="button" class="keypad-btn" data-key="1">1</button>
+            <button type="button" class="keypad-btn" data-key="2">2</button>
+            <button type="button" class="keypad-btn" data-key="3">3</button>
+            <button type="button" class="keypad-btn" data-key="4">4</button>
+            <button type="button" class="keypad-btn" data-key="5">5</button>
+            <button type="button" class="keypad-btn" data-key="6">6</button>
+            <button type="button" class="keypad-btn" data-key="7">7</button>
+            <button type="button" class="keypad-btn" data-key="8">8</button>
+            <button type="button" class="keypad-btn" data-key="9">9</button>
+            <div></div>
+            <button type="button" class="keypad-btn" data-key="0">0</button>
+            <button type="button" class="keypad-btn" data-key="back" aria-label="حذف">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-[#f5e6b3]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2M3 12l6.414 6.414a2 2 0 001.414.586H19a2 2 0 002-2V7a2 2 0 00-2-2h-8.172a2 2 0 00-1.414.586L3 12z"/>
+                </svg>
+            </button>
+        </div>
+    </div>
+
+    <!-- MAIN CONTENT (Max-width 430px centered mobile-first look) -->
+    <main id="main-content" class="relative z-10 max-w-[430px] mx-auto px-5 pb-20">
+
+        <!-- 2. FIREWORKS & NEW YEAR REVEAL -->
+        <section id="hero" class="min-h-screen flex flex-col items-center justify-center text-center relative">
+            <h1 id="hero-date" class="hero-reveal font-serif-en text-[2.95rem] sm:text-5xl font-semibold hero-title-glow tracking-wide mb-3" dir="ltr">
+                01 Jan 2027
+            </h1>
+            <p id="hero-greeting" class="hero-reveal font-ruqaa text-[2rem] sm:text-[2.25rem] text-[#f7ecd0] leading-relaxed" style="text-shadow: 0 0 18px rgba(212,175,55,0.35); transition-delay: 0.35s;">
+                كل عام وأنتِ بخير يا جمانة
+            </p>
+
+            <!-- Subtle Pulsing Downward Arrow -->
+            <a href="#counter-section" aria-label="الانتقال للأسفل" class="absolute bottom-12 text-[#f5e6b3]/75 pulse-arrow text-2xl">
+                ↓
+            </a>
+        </section>
+
+        <!-- 3. LIVE RELATIONSHIP COUNTER ("بدايتنا") -->
+        <section id="counter-section" class="reveal min-h-[82vh] flex flex-col items-center justify-center text-center py-16">
+            <h2 class="font-ruqaa text-[2.6rem] text-[#f7ecd0] mb-1">بدايتنا</h2>
+            <p class="text-[#d9cbb0]/75 text-sm mb-12" dir="ltr">سوا من 29-11-2026</p>
+
+            <div class="orbit-wrapper mb-10">
+                <!-- Thin Golden Orbit Ring + Moving White Dot -->
+                <div class="orbit-ring">
+                    <div class="orbit-dot"></div>
+                </div>
+
+                <!-- Central Large Circle: Days -->
+                <div class="center-circle">
+                    <span id="count-days" class="font-serif-en text-5xl font-bold text-white leading-none">0</span>
+                    <span class="text-xs text-[#e6d7b8]/75 mt-2">يوم</span>
+                </div>
+
+                <!-- Top-Left Satellite: Seconds -->
+                <div class="sat-circle -top-1 left-2">
+                    <span id="count-seconds" class="font-serif-en text-xl font-semibold text-[#faf6eb]">00</span>
+                    <span class="text-[11px] text-[#e6d7b8]/70">ثانية</span>
+                </div>
+
+                <!-- Top-Right Satellite: Hours -->
+                <div class="sat-circle -top-1 right-2">
+                    <span id="count-hours" class="font-serif-en text-xl font-semibold text-[#faf6eb]">00</span>
+                    <span class="text-[11px] text-[#e6d7b8]/70">ساعة</span>
+                </div>
+
+                <!-- Bottom Satellite: Minutes -->
+                <div class="sat-circle -bottom-2 left-1/2 -translate-x-1/2">
+                    <span id="count-minutes" class="font-serif-en text-xl font-semibold text-[#faf6eb]">00</span>
+                    <span class="text-[11px] text-[#e6d7b8]/70">دقيقة</span>
+                </div>
+            </div>
+
+            <p id="count-breakdown" class="font-tajawal text-base text-[#f0e4c8]/90 tracking-wide">
+                0 سنوات و 0 شهور و 0 أيام
+            </p>
+        </section>
+
+        <!-- 4. LOVE LETTER ("رسالتي لك") -->
+        <section id="letter-section" class="reveal py-16">
+            <h2 class="font-ruqaa text-[2.6rem] text-[#f7ecd0] text-center mb-7">رسالتي لك</h2>
+
+            <div class="letter-card rounded-3xl p-7 text-center leading-[2.1] text-[#f5eedc]/95 text-[1.02rem]">
+                <p class="font-ruqaa text-2xl text-[#f5e6b3] mb-4">حبيبتي جمانة،</p>
+                <p class="mb-4">
+                    أتمنى لكِ عاماً جديداً سعيداً، حافلاً بالإنجازات والمسرات، وأتمنى أن لا تعود عليكِ الأيام الصعبة من السنة الماضية.
+                </p>
+                <p class="mb-4">
+                    أتمنى أن تكون هذه السنة خفيفة وجميلة علينا، مليانة بكل شيء لطيف يشبه قلبك. وأتمنى من كل قلبي أن نبقى دائماً مع بعض في السنين الجاية، ونحتفل بكل يوم يمر ونحن مبسوطين ومرتاحين.
+                </p>
+                <p class="mb-5">
+                    والله إني مبسوط جداً بوجودكِ معي، ولكِ في قلبي مكان ما يشبهه أحد. أعاهدك مع بداية كل سنة إني أبقى سندك، وأحبك دائماً قد السما وقد النجوم.
+                </p>
+                <p class="font-ruqaa text-xl text-[#f5e6b3]">
+                    كل عام وأنتِ أجمل أقداري ✨
+                </p>
+            </div>
+        </section>
+
+        <!-- 5. INTERACTIVE HEART CONSTELLATION ("تدري؟") -->
+        <section id="constellation-section" class="reveal min-h-[85vh] flex flex-col items-center justify-center text-center py-16">
+            <h2 class="font-ruqaa text-[2.6rem] text-[#f7ecd0] mb-1">تدري؟</h2>
+            <p id="constellation-subtitle" class="text-[#d9cbb0]/80 text-sm mb-5">المس النجمة اللي تلمع</p>
+
+            <div class="relative w-full max-w-[330px] aspect-[320/300] flex items-center justify-center">
+                <svg id="heart-svg" viewBox="0 0 320 300" class="w-full h-full overflow-visible">
+                    <!-- Soft translucent rose-gold glow & radiating lines (shown when complete) -->
+                    <path id="heart-fill" d="M 160 88 C 145 58 110 38 72 52 C 30 68 25 122 60 168 C 90 206 160 258 160 258 C 160 258 230 206 260 168 C 295 122 290 68 248 52 C 210 38 175 58 160 88 Z"
+                          fill="rgba(244, 168, 150, 0.16)" stroke="#f0a896" stroke-width="1.5" opacity="0"
+                          class="transition-opacity duration-1000" />
+                    <g id="heart-rays" opacity="0" class="transition-opacity duration-1000"></g>
+                    <!-- Lines connecting stars -->
+                    <g id="constellation-lines"></g>
+                    <!-- Sparkle bursts -->
+                    <g id="constellation-sparkles"></g>
+                    <!-- 10 four-pointed stars -->
+                    <g id="constellation-stars"></g>
+                </svg>
+            </div>
+
+            <div class="min-h-[64px] flex items-center justify-center px-3 mt-4">
+                <p id="constellation-phrase" class="font-ruqaa text-2xl text-[#f7ecd0] transition-all duration-500 opacity-0 translate-y-2" style="text-shadow: 0 0 16px rgba(245,230,179,0.35);"></p>
+            </div>
+        </section>
+
+        <!-- 6. MINIMALIST VINYL & MOON MUSIC PLAYER ("أغنية لك") -->
+        <section id="music-section" class="reveal min-h-[82vh] flex flex-col items-center justify-center text-center py-16">
+            <h2 class="font-ruqaa text-[2.6rem] text-[#f7ecd0] mb-9">أغنية لك</h2>
+
+            <!-- Golden Vinyl Disc with Full Moon Center -->
+            <div id="vinyl-record" class="vinyl-record mb-8">
+                <div class="moon-disc">
+                    <div class="moon-crater w-7 h-7 top-4 left-4"></div>
+                    <div class="moon-crater w-9 h-9 bottom-6 right-4"></div>
+                    <div class="moon-crater w-5 h-5 top-12 right-7"></div>
+                    <div class="moon-crater w-6 h-6 bottom-3 left-8"></div>
+                    <div class="moon-crater w-4 h-4 top-5 right-5"></div>
+                </div>
+            </div>
+
+            <h3 class="font-ruqaa text-[1.9rem] text-[#f7ecd0] mb-6">قد السما وقد النجوم</h3>
+
+            <!-- Slim Minimalist Progress Bar (0:00 on right, duration on left in RTL) -->
+            <div class="w-full max-w-[270px] mb-7">
+                <div class="w-full h-[3px] bg-white/15 rounded-full overflow-hidden">
+                    <div id="music-progress" class="h-full bg-[#f5e6b3] w-0 transition-all duration-300"></div>
+                </div>
+                <div class="flex justify-between text-[11px] text-[#e6d7b8]/70 mt-2 font-serif-en" dir="rtl">
+                    <span id="music-current">0:00</span>
+                    <span id="music-duration">1:00</span>
+                </div>
+            </div>
+
+            <!-- Single Round Solid Soft-Gold Play/Pause Button -->
+            <button id="play-pause-btn" type="button" aria-label="تشغيل أو إيقاف الأغنية"
+                    class="w-[62px] h-[62px] rounded-full bg-[#e8cf86] text-[#1a1408] flex items-center justify-center shadow-[0_0_26px_rgba(232,207,134,0.4)] hover:scale-105 active:scale-95 transition-transform cursor-pointer">
+                <svg id="play-icon" xmlns="http://www.w3.org/2000/svg" class="w-7 h-7 translate-x-0.5" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M8 5v14l11-7z"/>
+                </svg>
+                <svg id="pause-icon" xmlns="http://www.w3.org/2000/svg" class="w-7 h-7 hidden" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+                </svg>
+            </button>
+
+            <p id="music-caption" class="mt-5 text-xs text-[#d9cbb0]/65">شغّلها والقمر يدور لك</p>
+
+            <!-- Local Audio Source -->
+            <audio id="audioPlayer" src="song.mp3" preload="metadata"></audio>
+        </section>
+
+    </main>
+
+    <script>
+        /* =========================================================
+           1. GOLDEN-AMBER SPIRAL GALAXY NEBULA CANVAS
+        ========================================================= */
+        const galaxyCanvas = document.getElementById('galaxy-canvas');
+        const gCtx = galaxyCanvas.getContext('2d');
+        let bgStars = [];
+        let spiralStars = [];
+        let galaxyAngle = 0;
+
+        function initGalaxy() {
+            galaxyCanvas.width = window.innerWidth;
+            galaxyCanvas.height = window.innerHeight;
+
+            bgStars = Array.from({ length: 130 }, () => ({
+                x: Math.random() * galaxyCanvas.width,
+                y: Math.random() * galaxyCanvas.height,
+                r: Math.random() * 1.2 + 0.25,
+                a: Math.random() * 0.8 + 0.15,
+                speed: (Math.random() * 0.012 + 0.004) * (Math.random() > 0.5 ? 1 : -1)
+            }));
+
+            spiralStars = [];
+            const arms = 4;
+            const total = 420;
+            const maxRadius = Math.min(galaxyCanvas.width * 0.52, 270);
+            for (let i = 0; i < total; i++) {
+                const arm = i % arms;
+                const distRatio = Math.pow(Math.random(), 1.45);
+                const r = distRatio * maxRadius;
+                const baseAngle = (arm * (Math.PI * 2)) / arms;
+                const swirl = distRatio * 3.8;
+                const spread = (Math.random() - 0.5) * (0.55 + distRatio * 0.8);
+                spiralStars.push({
+                    r,
+                    angle: baseAngle + swirl + spread,
+                    size: Math.random() * (1.8 - distRatio * 0.9) + 0.45,
+                    color: Math.random() > 0.35
+                        ? `rgba(255, ${220 + Math.floor(Math.random() * 30)}, ${150 + Math.floor(Math.random() * 65)}, ${0.25 + (1 - distRatio) * 0.65})`
+                        : `rgba(218, 165, 65, ${0.2 + (1 - distRatio) * 0.5})`
+                });
+            }
+        }
+
+        function drawGalaxy() {
+            gCtx.clearRect(0, 0, galaxyCanvas.width, galaxyCanvas.height);
+
+            // Background twinkling stars
+            bgStars.forEach(s => {
+                s.a += s.speed;
+                if (s.a > 0.95 || s.a < 0.12) s.speed *= -1;
+                gCtx.beginPath();
+                gCtx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                gCtx.fillStyle = `rgba(255, 246, 214, ${s.a})`;
+                gCtx.fill();
+            });
+
+            // Spiral Galaxy positioned smoothly in the upper half
+            const cx = galaxyCanvas.width / 2;
+            const cy = galaxyCanvas.height * 0.27;
+            const coreGrad = gCtx.createRadialGradient(cx, cy, 0, cx, cy, 130);
+            coreGrad.addColorStop(0, 'rgba(255, 240, 190, 0.38)');
+            coreGrad.addColorStop(0.28, 'rgba(212, 165, 62, 0.16)');
+            coreGrad.addColorStop(0.65, 'rgba(130, 88, 28, 0.05)');
+            coreGrad.addColorStop(1, 'rgba(5, 4, 3, 0)');
+            gCtx.fillStyle = coreGrad;
+            gCtx.beginPath();
+            gCtx.arc(cx, cy, 130, 0, Math.PI * 2);
+            gCtx.fill();
+
+            galaxyAngle += 0.00075;
+            spiralStars.forEach(st => {
+                const ang = st.angle + galaxyAngle;
+                const x = cx + Math.cos(ang) * st.r;
+                const y = cy + Math.sin(ang) * st.r * 0.72; // slight cosmic tilt
+                gCtx.beginPath();
+                gCtx.arc(x, y, st.size, 0, Math.PI * 2);
+                gCtx.fillStyle = st.color;
+                gCtx.fill();
+            });
+
+            requestAnimationFrame(drawGalaxy);
+        }
+
+        initGalaxy();
+        drawGalaxy();
+        window.addEventListener('resize', initGalaxy);
+
+        /* =========================================================
+           2. GOLDEN CHRYSANTHEMUM FIREWORKS CANVAS
+        ========================================================= */
+        const fwCanvas = document.getElementById('fireworks-canvas');
+        const fwCtx = fwCanvas.getContext('2d');
+        let fwParticles = [];
+        let fwTimer = null;
+
+        function resizeFw() {
+            fwCanvas.width = window.innerWidth;
+            fwCanvas.height = window.innerHeight;
+        }
+        resizeFw();
+        window.addEventListener('resize', resizeFw);
+
+        function launchFirework(x, y) {
+            const count = 48;
+            for (let i = 0; i < count; i++) {
+                const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.12;
+                const speed = Math.random() * 3.2 + 1.4;
+                fwParticles.push({
+                    x, y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    alpha: 1,
+                    decay: Math.random() * 0.015 + 0.01,
+                    len: Math.random() * 6 + 3,
+                    color: i % 3 === 0 ? '#fff6d6' : '#e2be5f'
+                });
+            }
+        }
+
+        function animateFireworks() {
+            fwCtx.clearRect(0, 0, fwCanvas.width, fwCanvas.height);
+            fwParticles = fwParticles.filter(p => p.alpha > 0.02);
+            fwParticles.forEach(p => {
+                const px = p.x;
+                const py = p.y;
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.028;
+                p.vx *= 0.985;
+                p.alpha -= p.decay;
+
+                fwCtx.beginPath();
+                fwCtx.moveTo(px, py);
+                fwCtx.lineTo(px - p.vx * 2.2, py - p.vy * 2.2);
+                fwCtx.strokeStyle = p.color;
+                fwCtx.globalAlpha = Math.max(0, p.alpha);
+                fwCtx.lineWidth = 1.6;
+                fwCtx.stroke();
+            });
+            fwCtx.globalAlpha = 1;
+            requestAnimationFrame(animateFireworks);
+        }
+        animateFireworks();
+
+        function startFireworksShow() {
+            launchFirework(window.innerWidth * 0.5, window.innerHeight * 0.24);
+            setTimeout(() => launchFirework(window.innerWidth * 0.3, window.innerHeight * 0.32), 450);
+            setTimeout(() => launchFirework(window.innerWidth * 0.7, window.innerHeight * 0.29), 900);
+            if (!fwTimer) {
+                fwTimer = setInterval(() => {
+                    if (window.scrollY < window.innerHeight * 0.75) {
+                        launchFirework(
+                            window.innerWidth * (0.22 + Math.random() * 0.56),
+                            window.innerHeight * (0.16 + Math.random() * 0.28)
+                        );
+                    }
+                }, 2600);
+            }
+        }
+
+        /* =========================================================
+           3. LOCK SCREEN (Passcode: 29112026)
+              Works with BOTH Keypad Clicks/Taps AND Keyboard (0-9, Backspace, Enter)
+        ========================================================= */
+        const CORRECT_PIN = '29112026';
+        let enteredPin = '';
+        let unlocked = false;
+
+        const lockScreen = document.getElementById('lock-screen');
+        const pinSlotsWrap = document.getElementById('pin-slots');
+        const pinSlots = pinSlotsWrap.querySelectorAll('.pin-slot');
+        const keypadButtons = document.querySelectorAll('.keypad-btn[data-key]');
+        const muteBtn = document.getElementById('mute-btn');
+        const heroDate = document.getElementById('hero-date');
+        const heroGreeting = document.getElementById('hero-greeting');
+
+        function renderPin(isError = false) {
+            pinSlots.forEach((slot, idx) => {
+                slot.textContent = enteredPin[idx] || '';
+                slot.classList.remove('filled', 'error');
+                if (isError) {
+                    slot.classList.add('error');
+                } else if (enteredPin[idx]) {
+                    slot.classList.add('filled');
+                }
+            });
+        }
+
+        function handleWrongPin() {
+            renderPin(true);
+            pinSlotsWrap.classList.remove('shake');
+            void pinSlotsWrap.offsetWidth;
+            pinSlotsWrap.classList.add('shake');
+            setTimeout(() => {
+                enteredPin = '';
+                renderPin(false);
+            }, 520);
+        }
+
+        function verifyPin() {
+            if (enteredPin === CORRECT_PIN) {
+                unlocked = true;
+                lockScreen.classList.add('unlocked');
+                muteBtn.classList.add('visible');
+                startFireworksShow();
+                setTimeout(() => {
+                    heroDate.classList.add('show');
+                    heroGreeting.classList.add('show');
+                }, 260);
+            } else if (enteredPin.length === CORRECT_PIN.length) {
+                handleWrongPin();
+            }
+        }
+
+        function addDigit(d) {
+            if (unlocked || enteredPin.length >= CORRECT_PIN.length) return;
+            enteredPin += d;
+            renderPin(false);
+            if (enteredPin.length === CORRECT_PIN.length) {
+                setTimeout(verifyPin, 140);
+            }
+        }
+
+        function removeDigit() {
+            if (unlocked || enteredPin.length === 0) return;
+            enteredPin = enteredPin.slice(0, -1);
+            renderPin(false);
+        }
+
+        keypadButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                const key = btn.getAttribute('data-key');
+                if (key === 'back') removeDigit();
+                else if (/^\d$/.test(key)) addDigit(key);
+            });
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (unlocked) return;
+            if (/^\d$/.test(e.key)) {
+                e.preventDefault();
+                addDigit(e.key);
+            } else if (e.key === 'Backspace') {
+                e.preventDefault();
+                removeDigit();
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                verifyPin();
+            }
+        });
+
+        /* =========================================================
+           4. LIVE RELATIONSHIP COUNTER (Since 2026-11-29)
+        ========================================================= */
+        const START_DATE = new Date('2026-11-29T00:00:00');
+        const daysEl = document.getElementById('count-days');
+        const hoursEl = document.getElementById('count-hours');
+        const minsEl = document.getElementById('count-minutes');
+        const secsEl = document.getElementById('count-seconds');
+        const breakdownEl = document.getElementById('count-breakdown');
+
+        function updateCounter() {
+            const now = new Date();
+            const diffMs = Math.max(0, now - START_DATE);
+
+            const totalDays = Math.floor(diffMs / 86400000);
+            const hours = Math.floor((diffMs / 3600000) % 24);
+            const mins = Math.floor((diffMs / 60000) % 60);
+            const secs = Math.floor((diffMs / 1000) % 60);
+
+            daysEl.textContent = totalDays;
+            hoursEl.textContent = String(hours).padStart(2, '0');
+            minsEl.textContent = String(mins).padStart(2, '0');
+            secsEl.textContent = String(secs).padStart(2, '0');
+
+            let years = now.getFullYear() - START_DATE.getFullYear();
+            let months = now.getMonth() - START_DATE.getMonth();
+            let days = now.getDate() - START_DATE.getDate();
+
+            if (days < 0) {
+                months -= 1;
+                days += new Date(now.getFullYear(), now.getMonth(), 0).getDate();
+            }
+            if (months < 0) {
+                years -= 1;
+                months += 12;
+            }
+            if (years < 0) { years = 0; months = 0; days = 0; }
+
+            breakdownEl.textContent = `${years} سنوات و ${months} شهور و ${days} أيام`;
+        }
+        updateCounter();
+        setInterval(updateCounter, 1000);
+
+        /* =========================================================
+           5. INTERACTIVE HEART CONSTELLATION (10 4-Pointed Stars)
+        ========================================================= */
+        const heartPoints = [
+            { x: 160, y: 88,  phrase: 'تدري إني أحبك ؟' },
+            { x: 120, y: 50,  phrase: 'وجودك لحاله يخلي أيامي أهدى' },
+            { x: 68,  y: 56,  phrase: 'أحب أشوفك دايماً مبسوطة وكل الفرح فيك' },
+            { x: 40,  y: 112, phrase: 'أول يوم تكلمنا فيه ما كنت أدري إنك بتصيري كل شي' },
+            { x: 72,  y: 176, phrase: 'أحب إنك أكثر شخص يعرف كل تفاصيلي' },
+            { x: 160, y: 256, phrase: 'لو الزمن ينعاد برجع أختارك من جديد' },
+            { x: 248, y: 176, phrase: 'ضحكتك هي أحلى لحن أسمعه في يومي' },
+            { x: 280, y: 112, phrase: 'أنتِ الأمان والراحة اللي كنت أدور عليها' },
+            { x: 252, y: 56,  phrase: 'سنة جديدة تبدأ وأنا فخور فيكِ أكثر' },
+            { x: 200, y: 50,  phrase: 'أحبكِ قد السما وقد النجوم ✨' }
+        ];
+
+        const linesLayer = document.getElementById('constellation-lines');
+        const starsLayer = document.getElementById('constellation-stars');
+        const sparklesLayer = document.getElementById('constellation-sparkles');
+        const heartFill = document.getElementById('heart-fill');
+        const heartRays = document.getElementById('heart-rays');
+        const phraseEl = document.getElementById('constellation-phrase');
+        const subtitleEl = document.getElementById('constellation-subtitle');
+
+        let nextIdx = 0;
+        let heartComplete = false;
+
+        function fourPointPath(cx, cy, outer, inner) {
+            return `M ${cx} ${cy - outer} Q ${cx + inner} ${cy - inner} ${cx + outer} ${cy} Q ${cx + inner} ${cy + inner} ${cx} ${cy + outer} Q ${cx - inner} ${cy + inner} ${cx - outer} ${cy} Q ${cx - inner} ${cy - inner} ${cx} ${cy - outer} Z`;
+        }
+
+        function spawnSparkles(cx, cy) {
+            for (let i = 0; i < 8; i++) {
+                const ang = (Math.PI * 2 * i) / 8;
+                const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                c.setAttribute('cx', cx);
+                c.setAttribute('cy', cy);
+                c.setAttribute('r', '2');
+                c.setAttribute('fill', '#fef08a');
+                c.classList.add('sparkle-dot');
+                sparklesLayer.appendChild(c);
+                requestAnimationFrame(() => {
+                    c.setAttribute('cx', cx + Math.cos(ang) * 26);
+                    c.setAttribute('cy', cy + Math.sin(ang) * 26);
+                    c.setAttribute('opacity', '0');
+                });
+                setTimeout(() => c.remove(), 750);
+            }
+        }
+
+        function showPhrase(text) {
+            phraseEl.style.opacity = '0';
+            phraseEl.style.transform = 'translateY(6px)';
+            setTimeout(() => {
+                phraseEl.textContent = text;
+                phraseEl.style.opacity = '1';
+                phraseEl.style.transform = 'translateY(0)';
+            }, 140);
+        }
+
+        function drawLine(p1, p2) {
+            const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+            line.setAttribute('x1', p1.x);
+            line.setAttribute('y1', p1.y);
+            line.setAttribute('x2', p2.x);
+            line.setAttribute('y2', p2.y);
+            line.setAttribute('stroke', '#f5dca0');
+            line.setAttribute('stroke-width', '1.8');
+            line.setAttribute('stroke-opacity', '0.9');
+            linesLayer.appendChild(line);
+        }
+
+        function buildRadiatingRays() {
+            heartRays.innerHTML = '';
+            const cx = 160, cy = 148;
+            for (let i = 0; i < 16; i++) {
+                const ang = (Math.PI * 2 * i) / 16;
+                const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                line.setAttribute('x1', cx + Math.cos(ang) * 112);
+                line.setAttribute('y1', cy + Math.sin(ang) * 102);
+                line.setAttribute('x2', cx + Math.cos(ang) * 132);
+                line.setAttribute('y2', cy + Math.sin(ang) * 120);
+                line.setAttribute('stroke', '#f5dca0');
+                line.setAttribute('stroke-width', '1');
+                line.setAttribute('stroke-opacity', '0.45');
+                heartRays.appendChild(line);
+            }
+        }
+
+        function renderStars() {
+            starsLayer.innerHTML = '';
+            heartPoints.forEach((pt, idx) => {
+                const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+                g.classList.add('star-group');
+
+                // Generous invisible tap target
+                const hit = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                hit.setAttribute('cx', pt.x);
+                hit.setAttribute('cy', pt.y);
+                hit.setAttribute('r', '22');
+                hit.setAttribute('fill', 'transparent');
+                g.appendChild(hit);
+
+                // Warm golden pulsing halo for the active next star
+                if (!heartComplete && idx === nextIdx) {
+                    const halo = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                    halo.setAttribute('cx', pt.x);
+                    halo.setAttribute('cy', pt.y);
+                    halo.setAttribute('r', '17');
+                    halo.setAttribute('fill', 'rgba(245, 220, 140, 0.35)');
+                    halo.classList.add('active-halo');
+                    g.appendChild(halo);
+                }
+
+                // Crisp 4-pointed star shape
+                const isLit = heartComplete || idx <= nextIdx;
+                const starPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                starPath.setAttribute('d', fourPointPath(pt.x, pt.y, isLit ? 9.5 : 6.5, isLit ? 2.4 : 1.7));
+                starPath.setAttribute('fill', isLit ? '#fff5d1' : 'rgba(255, 238, 190, 0.55)');
+                g.appendChild(starPath);
+
+                g.addEventListener('click', () => {
+                    if (heartComplete) {
+                        spawnSparkles(pt.x, pt.y);
+                        showPhrase(pt.phrase);
+                        return;
+                    }
+                    if (idx !== nextIdx) return;
+
+                    spawnSparkles(pt.x, pt.y);
+                    showPhrase(pt.phrase);
+                    if (idx > 0) drawLine(heartPoints[idx - 1], pt);
+                    nextIdx++;
+
+                    if (nextIdx === heartPoints.length) {
+                        heartComplete = true;
+                        drawLine(heartPoints[heartPoints.length - 1], heartPoints[0]);
+                        buildRadiatingRays();
+                        heartFill.setAttribute('opacity', '1');
+                        heartRays.setAttribute('opacity', '1');
+                        subtitleEl.textContent = 'المس أي نجمة وترجع لك كلمتها';
+                        showPhrase('تدري إني أحبك ؟');
+                        launchFirework(window.innerWidth * 0.5, window.innerHeight * 0.42);
+                    }
+                    renderStars();
+                });
+
+                starsLayer.appendChild(g);
+            });
+        }
+        renderStars();
+
+        /* =========================================================
+           6. MINIMALIST GOLDEN VINYL & MOON MUSIC PLAYER
+        ========================================================= */
+        const audioPlayer = document.getElementById('audioPlayer');
+        const playBtn = document.getElementById('play-pause-btn');
+        const playIcon = document.getElementById('play-icon');
+        const pauseIcon = document.getElementById('pause-icon');
+        const vinylRecord = document.getElementById('vinyl-record');
+        const progressEl = document.getElementById('music-progress');
+        const currentEl = document.getElementById('music-current');
+        const durationEl = document.getElementById('music-duration');
+        const captionEl = document.getElementById('music-caption');
+
+        const iconSoundOn = document.getElementById('icon-sound-on');
+        const iconSoundOff = document.getElementById('icon-sound-off');
+
+        let isPlaying = false;
+        let isMuted = false;
+        let fallbackTimer = null;
+        let fallbackSec = 0;
+        const FALLBACK_DURATION = 60;
+
+        function fmt(s) {
+            if (!Number.isFinite(s) || s < 0) return '0:00';
+            const m = Math.floor(s / 60);
+            const sec = Math.floor(s % 60);
+            return `${m}:${String(sec).padStart(2, '0')}`;
+        }
+
+        function setPlayerUI(playing) {
+            isPlaying = playing;
+            playIcon.classList.toggle('hidden', playing);
+            pauseIcon.classList.toggle('hidden', !playing);
+            vinylRecord.classList.toggle('playing', playing);
+            captionEl.textContent = playing ? '' : 'شغّلها والقمر يدور لك';
+        }
+
+        audioPlayer.addEventListener('loadedmetadata', () => {
+            durationEl.textContent = fmt(audioPlayer.duration);
+        });
+
+        audioPlayer.addEventListener('timeupdate', () => {
+            if (!audioPlayer.duration) return;
+            currentEl.textContent = fmt(audioPlayer.currentTime);
+            durationEl.textContent = fmt(audioPlayer.duration);
+            progressEl.style.width = `${(audioPlayer.currentTime / audioPlayer.duration) * 100}%`;
+        });
+
+        function startFallbackRotation() {
+            clearInterval(fallbackTimer);
+            fallbackTimer = setInterval(() => {
+                fallbackSec = (fallbackSec + 1) % (FALLBACK_DURATION + 1);
+                currentEl.textContent = fmt(fallbackSec);
+                progressEl.style.width = `${(fallbackSec / FALLBACK_DURATION) * 100}%`;
+            }, 1000);
+        }
+
+        playBtn.addEventListener('click', () => {
+            if (!isPlaying) {
+                audioPlayer.muted = isMuted;
+                const playPromise = audioPlayer.play();
+                if (playPromise && typeof playPromise.then === 'function') {
+                    playPromise
+                        .then(() => {
+                            clearInterval(fallbackTimer);
+                            setPlayerUI(true);
+                        })
+                        .catch(() => {
+                            // Gracefully preview vinyl & moon rotation if song.mp3 isn't present yet
+                            setPlayerUI(true);
+                            startFallbackRotation();
+                        });
+                } else {
+                    setPlayerUI(true);
+                }
+            } else {
+                audioPlayer.pause();
+                clearInterval(fallbackTimer);
+                setPlayerUI(false);
+            }
+        });
+
+        muteBtn.addEventListener('click', () => {
+            isMuted = !isMuted;
+            audioPlayer.muted = isMuted;
+            iconSoundOn.classList.toggle('hidden', isMuted);
+            iconSoundOff.classList.toggle('hidden', !isMuted);
+        });
+
+        /* =========================================================
+           7. SCROLL REVEAL
+        ========================================================= */
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) entry.target.classList.add('visible');
+            });
+        }, { threshold: 0.14 });
+
+        document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+    </script>
+</body>
+</html>
